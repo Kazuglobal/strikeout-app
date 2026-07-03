@@ -1,0 +1,10 @@
+{
+  "BallCount": 10,
+  "HardTargetScale": 0.70,
+  "ModeSelectIdleSec": 45,
+  "ResultIdleSec": 20,
+  "PlayRetireSec": 60,
+  "HeartbeatLostMs": 1500,
+  "MaintenanceHotkey": "Ctrl+Shift+S",
+  "RevealBackgroundKeys": ["dinosaur", "monster", "meteor", "volcano", "robot"]
+}

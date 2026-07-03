@@ -1,0 +1,11 @@
+{
+  "Homography": [
+    [1.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0],
+    [0.0, 0.0, 1.0]
+  ],
+  "CalibrationPoints": [],
+  "ActiveDisplayRect": { "X": 0, "Y": 0, "Width": 1920, "Height": 1200 },
+  "Grid3x3": { "Rows": 3, "Cols": 3, "MarginPx": 80 },
+  "Grid5x5": { "Rows": 5, "Cols": 5, "MarginPx": 40 }
+}

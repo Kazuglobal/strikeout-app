@@ -1,0 +1,34 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Strikeout.Shared", "src\Strikeout.Shared\Strikeout.Shared.csproj", "{E27F9321-6CA4-496A-8A51-D48560A5B3A3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Strikeout.SensorService", "src\Strikeout.SensorService\Strikeout.SensorService.csproj", "{EB7CD471-09C4-4A45-A393-0A51F080020F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Strikeout.SensorService.Tests", "src\Strikeout.SensorService.Tests\Strikeout.SensorService.Tests.csproj", "{1B229564-BB47-48D0-9985-23C820A04ADE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E27F9321-6CA4-496A-8A51-D48560A5B3A3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E27F9321-6CA4-496A-8A51-D48560A5B3A3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E27F9321-6CA4-496A-8A51-D48560A5B3A3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E27F9321-6CA4-496A-8A51-D48560A5B3A3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EB7CD471-09C4-4A45-A393-0A51F080020F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EB7CD471-09C4-4A45-A393-0A51F080020F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EB7CD471-09C4-4A45-A393-0A51F080020F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EB7CD471-09C4-4A45-A393-0A51F080020F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1B229564-BB47-48D0-9985-23C820A04ADE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1B229564-BB47-48D0-9985-23C820A04ADE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1B229564-BB47-48D0-9985-23C820A04ADE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1B229564-BB47-48D0-9985-23C820A04ADE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

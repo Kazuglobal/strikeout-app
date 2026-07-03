@@ -1,0 +1,55 @@
+# === .NET build output ===
+# NOTE: *.csproj and *.sln are intentionally NOT ignored here — this repo's
+# .csproj/.sln files under src/ are hand-authored project definitions, not
+# Unity-regenerated IDE scaffolding.
+bin/
+obj/
+artifacts/
+*.nupkg
+*.user
+*.suo
+.vs/
+*.userosscache
+*.sln.docstates
+
+# Test results
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+*.coveragexml
+
+# === Unity generated / local-only folders ===
+[Ll]ibrary/
+[Tt]emp/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Mm]emoryCaptures/
+[Uu]serSettings/
+/[Aa]ssets/AssetStoreTools*
+
+# Unity crash / misc artifacts
+sysinfo.txt
+crashlytics-build.properties
+*.apk
+*.aab
+*.unitypackage
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+
+# Local agent/runtime state
+.claude/
+.agents/
+
+# Local project-generation logs
+unity_create.log

@@ -1,0 +1,11 @@
+{
+  "ScanOffsetMm": 50.0,
+  "MinPointsNear": 2,
+  "MinPointsFar": 1,
+  "RangeSplitMm": 4000.0,
+  "ConfidenceMin": 0.30,
+  "CellDebounceMs": 150,
+  "HeartbeatIntervalMs": 1000,
+  "HeartbeatLostMs": 1500,
+  "UseSimulatedSource": true
+}

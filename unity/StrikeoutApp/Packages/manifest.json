@@ -1,0 +1,12 @@
+{
+  "_comment": "Minimal dependency set for the StrikeoutApp Unity project (target editor: Unity 6000.4.10f1, see ProjectSettings/ProjectVersion.txt). Versions below are the approximate band commonly used across the Unity 6000.x (Unity 6) release series as of this writing; this environment has no Unity Editor installed, so they could not be resolved against the real registry. When this project is first opened in Unity Hub, the Package Manager will automatically resolve/update these to the latest compatible versions for the installed editor build. Do not treat the pinned numbers below as verified-exact.",
+  "dependencies": {
+    "com.unity.render-pipelines.universal": "17.0.3",
+    "com.unity.textmeshpro": "3.0.9",
+    "com.unity.ugui": "2.0.0",
+    "com.unity.inputsystem": "1.11.2",
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.ui": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0"
+  }
+}
