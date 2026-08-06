@@ -1,0 +1,6 @@
+{
+  "layouts": {
+    "3x3": { "cols": 3, "rows": 3, "marginPct": 0.08, "gapPct": 0.04, "shape": "circle", "hitRadiusPx": 130 },
+    "5x5": { "cols": 5, "rows": 5, "marginPct": 0.05, "gapPct": 0.02, "shape": "circle", "hitRadiusPx": 78 }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "createdAt": "2026-07-01T10:20:00+09:00",
+  "homography": [
+    [306.5, 1.1, 40.2],
+    [-0.9, 305.8, 118.7],
+    [0.0, 0.0, 1.0]
+  ],
+  "sensorPose": { "mountEdge": "bottom-center", "heightM": 0.10, "yawDeg": 0.0 },
+  "referencePoints": [
+    { "u": 96, "v": 120, "r": 4.12, "theta": -0.61 },
+    { "u": 1824, "v": 120, "r": 4.18, "theta": 0.62 },
+    { "u": 1824, "v": 1080, "r": 5.90, "theta": 0.44 },
+    { "u": 96, "v": 1080, "r": 5.88, "theta": -0.45 }
+  ],
+  "residualRmsPx": 6.4,
+  "projector": {
+    "width": 1920,
+    "height": 1200,
+    "activeRegionPx": { "x": 0, "y": 60, "w": 1920, "h": 1080 },
+    "geometry": "epson-builtin"
+  }
+}

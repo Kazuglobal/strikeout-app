@@ -1,0 +1,17 @@
+{
+  "unity": { "listenPort": 9100, "bind": "127.0.0.1" },
+  "sensorService": { "listenPort": 9101, "bind": "127.0.0.1" },
+  "sensor": {
+    "host": "192.168.0.10",
+    "port": 10940,
+    "connectTimeoutMs": 3000,
+    "reconnectBackoffMs": [500, 1000, 2000, 5000],
+    "reconnectTargetMs": 5000
+  },
+  "heartbeat": {
+    "intervalMs": 1000,
+    "lostMs": 1500,
+    "detectTargetMs": 1500
+  },
+  "exclusiveWithExistingPJM": true
+}
