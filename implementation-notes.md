@@ -50,6 +50,29 @@
   view モジュールが Image/CanvasScaler/MaskableGraphic を使うため必須 (エージェント報告のコンパイルブロッカ)。
   Core/IServices.cs の ICommandSender コメントを正典アドレス (/mode, /bg/relearn) へ修正。
 
+## 敵対的レビュー結果 (2026-08-05) → docs/98_implementation_review.md
+30 件指摘 → **CONFIRMED 27 / PLAUSIBLE 2 / REFUTED 1**。
+
+**修正済み (再ゲート緑: build 0エラー / test 318件合格 / E2E exit 0)**:
+- [high] Ctrl+C で QT が送られずセンサーを掴んだまま終了する
+  → ScipClient の受信ループ CTS を connect の ct から切り離し、ReleaseAsync が生きたストリームで QT を送れるようにした。
+  **これは「既存環境を元のまま返す」RFP 要件に直結する欠陥だった。**
+- [high] /hit の u/v が ICD 値域 (0-1919 / 0-1199) 外で送出され得る → 送出直前にクランプ + 回帰テスト追加。
+- [high] /bg/relearn を OSC 受信スレッドから呼び、非スレッドセーフな検出器の状態を壊す
+  → 要求をキューし走査スレッドで適用する方式に変更。
+- [high] /calib/start が homography だけ更新し activeRegionPx が古いまま
+  → HitEmitter.SetActiveRegion を追加し同時更新 + 回帰テスト追加。
+
+**未修正 (要判断・要現地実測)**: 下記「未解決 P0」および docs/98 を参照。特に重要:
+- [critical] ScipClient に無データ・ウォッチドッグがない → センサー無応答時に State=Streaming のまま固まる。
+- [critical/high] **config/calibration.json のホモグラフィが上下反転 (h[1][1] の符号が正)** かつ原点がズレている。
+  実測較正で置き換わる例示データではあるが、現状は自己矛盾 (申告 residual 6.4px に対し実残差 ~1288px)。
+  **2プロセスE2Eの「10/10検出」はこの誤りを検出できない** — Simulator が同一行列の逆写像で投球を作るため、
+  行列が何であれ往復は必ず成功する (トートロジー)。座標規約の正しさは現地較正での実測待ち。
+- [high] 時間方向ゲート未実装 → 走査面に留まる静止物が 150ms ごとに /hit を出し続ける (docs/10 §10.7 の3点セットのうち1つ欠落)。
+- [high] 背景モデルの無反射集約ビーム (r_bg=10000) に自己回復経路がなく偽陽性化する。
+- [medium] Confidence の spread 判定が半径/直径の取り違え (係数2)。
+
 ## 未解決 P0 (コードで解決できない事項 — docs/10 §10.10)
 Q-01/02/03/05/25/26/27/28 は発注者合意・現地実測が必要。本実装はこれらを設定値(config/)として
 外部化し、合意後に値だけ差し替えられる構造にする。

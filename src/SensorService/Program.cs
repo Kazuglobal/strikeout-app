@@ -45,11 +45,23 @@ using var heartbeat = new HeartbeatService(
 
 using var oscRx = new OscUdpReceiver(configs.Network.SensorService.ListenPort);
 
+// ForegroundDetector / BackgroundModel はスレッド非対応で、Extract は走査スレッドから呼ばれる。
+// /bg/relearn は OSC 受信スレッドから来るため、直接 Relearn を呼ぶと状態が壊れる。
+// 要求だけを受け取り、実際の適用は次の走査フレーム処理の先頭 (同一スレッド) で行う。
+var pendingRelearnFrames = 0;
+
 // --- 走査フレーム → 命中イベント ---
 sensor.OnScan += frame =>
 {
     try
     {
+        var relearn = Interlocked.Exchange(ref pendingRelearnFrames, 0);
+        if (relearn > 0)
+        {
+            detector.Relearn(relearn);
+            logger.Info($"背景再学習を適用: frames={relearn}");
+        }
+
         var foreground = detector.Extract(frame);
         if (foreground.Points.Count == 0)
         {
@@ -106,16 +118,27 @@ oscRx.OnMessage += msg =>
                     var frames = msg.Args.Count > 0
                         ? Convert.ToInt32(msg.Args[0])
                         : configs.Sensor.Background.LearnFrames;
-                    detector.Relearn(frames);
-                    logger.Info($"/bg/relearn frames={frames}");
+                    if (frames <= 0)
+                    {
+                        logger.Warn($"/bg/relearn: フレーム数が不正 ({frames})");
+                        break;
+                    }
+                    // 走査スレッドへ受け渡す (直接 Relearn しない — 上記のスレッド安全性コメント参照)。
+                    Interlocked.Exchange(ref pendingRelearnFrames, frames);
+                    logger.Info($"/bg/relearn 受付 frames={frames} (次走査で適用)");
                     break;
                 }
             case "/calib/start":
-                // 較正ウィザードは Unity 側 (docs/04 §4.4)。サービス側は較正ファイルの再読込のみ担う。
-                var calib = ConfigLoader.LoadCalibration(configDir);
-                mapper.LoadCalibration(calib);
-                logger.Info("/calib/start: calibration.json を再読込");
-                break;
+                {
+                    // 較正ウィザードは Unity 側 (docs/04 §4.4)。サービス側は較正ファイルの再読込のみ担う。
+                    var calib = ConfigLoader.LoadCalibration(configDir);
+                    mapper.LoadCalibration(calib);
+                    // activeRegionPx も較正で変わり得るため、セル判定側にも反映する
+                    // (homography だけ更新するとセル境界が旧値のまま食い違う)。
+                    emitter.SetActiveRegion(calib.Projector.ActiveRegionPx);
+                    logger.Info("/calib/start: calibration.json を再読込 (homography + activeRegionPx)");
+                    break;
+                }
             case "/ping":
                 logger.Debug("/ping");
                 break;

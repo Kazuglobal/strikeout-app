@@ -28,13 +28,23 @@ public sealed class HitEmitter : IHitEmitter
     private readonly object _gate = new();
     private readonly TargetsConfig _targets;
     private readonly HitConfig _hit;
-    private readonly ActiveRegionConfig _activeRegion;
+    private ActiveRegionConfig _activeRegion;   // 較正の再読込 (/calib/start) で差し替わる
+
+    private readonly int _projectorWidth;
+    private readonly int _projectorHeight;
 
     private CellResolver _resolver;
     private Debounce _debounce;
     private int _nextSeq;
     private string _layoutId;
     private float _targetSizePct;
+
+    /// <summary>ICD 既定のプロジェクタ解像度 (WUXGA 16:10, docs/10 §10.2)。</summary>
+    public const int DefaultProjectorWidth = 1920;
+    public const int DefaultProjectorHeight = 1200;
+
+    private static int ClampToRange(int value, int min, int max)
+        => value < min ? min : (value > max ? max : value);
 
     /// <param name="targets">的レイアウト定義 (targets.json)。</param>
     /// <param name="hit">命中判定チューニング (sensor.json hit: debounce/confidenceMin/gridOutlierRejectPx)。</param>
@@ -44,12 +54,16 @@ public sealed class HitEmitter : IHitEmitter
     /// <exception cref="ArgumentNullException">targets / hit / activeRegion / layoutId が null。</exception>
     /// <exception cref="ArgumentException">layoutId 未定義、またはレイアウト値が不正。</exception>
     /// <exception cref="ArgumentOutOfRangeException">hit の各値・targetSizePct が範囲外。</exception>
+    /// <param name="projectorWidth">プロジェクタ横解像度 (ICD の u 上限算出用。既定 1920)。</param>
+    /// <param name="projectorHeight">プロジェクタ縦解像度 (ICD の v 上限算出用。既定 1200)。</param>
     public HitEmitter(
         TargetsConfig targets,
         HitConfig hit,
         ActiveRegionConfig activeRegion,
         string layoutId = DefaultLayoutId,
-        float targetSizePct = 1.0f)
+        float targetSizePct = 1.0f,
+        int projectorWidth = DefaultProjectorWidth,
+        int projectorHeight = DefaultProjectorHeight)
     {
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(hit);
@@ -61,9 +75,16 @@ public sealed class HitEmitter : IHitEmitter
         if (hit.ConfidenceMin is < 0 or > 1 || double.IsNaN(hit.ConfidenceMin))
             throw new ArgumentOutOfRangeException(nameof(hit), hit.ConfidenceMin, "confidenceMin は [0, 1] が必要です。");
 
+        if (projectorWidth <= 0)
+            throw new ArgumentOutOfRangeException(nameof(projectorWidth), projectorWidth, "解像度は正の値が必要です。");
+        if (projectorHeight <= 0)
+            throw new ArgumentOutOfRangeException(nameof(projectorHeight), projectorHeight, "解像度は正の値が必要です。");
+
         _targets = targets;
         _hit = hit;
         _activeRegion = activeRegion;
+        _projectorWidth = projectorWidth;
+        _projectorHeight = projectorHeight;
         _resolver = BuildResolver(layoutId, targetSizePct);
         _debounce = new Debounce(hit.CellDebounceMs);
         _layoutId = layoutId;
@@ -97,6 +118,32 @@ public sealed class HitEmitter : IHitEmitter
         }
     }
 
+    /// <summary>
+    /// 有効表示帯 (calibration.json projector.activeRegionPx) を差し替え、セル判定を作り直す。
+    /// 較正の再読込 (/calib/start) で homography だけを更新すると、セル境界が旧領域のまま
+    /// 食い違うため、両者は必ず同時に更新する。
+    /// </summary>
+    /// <exception cref="ArgumentNullException">activeRegion が null。</exception>
+    public void SetActiveRegion(ActiveRegionConfig activeRegion)
+    {
+        ArgumentNullException.ThrowIfNull(activeRegion);
+        lock (_gate)
+        {
+            var previous = _activeRegion;
+            _activeRegion = activeRegion;
+            try
+            {
+                _resolver = BuildResolver(_layoutId, _targetSizePct);
+            }
+            catch
+            {
+                _activeRegion = previous;   // 失敗時は現行領域を維持する (半更新にしない)
+                throw;
+            }
+            _debounce = new Debounce(_hit.CellDebounceMs);
+        }
+    }
+
     /// <inheritdoc/>
     public HitEventOut? Process(Cluster cluster, WallPointMm wall, ProjPx px, long tCaptureMs)
     {
@@ -122,11 +169,14 @@ public sealed class HitEmitter : IHitEmitter
             var seq = _nextSeq;
             _nextSeq++;
 
+            // ICD (docs/10 §10.1) は u ∈ [0,1919] / v ∈ [0,1199] を保証する。
+            // CellResolver は activeRegion の外側 gridOutlierRejectPx までを受理するため、
+            // 丸め後の値が範囲外になり得る。契約を破らないよう送出直前にクランプする。
             return new HitEventOut(
                 Seq: seq,
                 TCaptureMs: tCaptureMs,
-                U: RoundToInt(px.U),
-                V: RoundToInt(px.V),
+                U: ClampToRange(RoundToInt(px.U), 0, _projectorWidth - 1),
+                V: ClampToRange(RoundToInt(px.V), 0, _projectorHeight - 1),
                 XWallMm: RoundToInt(wall.XMm),
                 YWallMm: RoundToInt(wall.YMm),
                 Cell: cell.Value,

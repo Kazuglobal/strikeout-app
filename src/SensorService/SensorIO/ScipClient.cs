@@ -110,10 +110,15 @@ public sealed class ScipClient : ISensorSource
             throw new InvalidOperationException("ConnectAsync は一度だけ呼び出せます。");
         }
 
-        _loopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        // 受信ループの寿命は ReleaseAsync / DisposeAsync のみが制御する (ct には連結しない)。
+        // ct に連結すると Ctrl+C 時にループの finally がストリームを破棄してしまい、
+        // その後の ReleaseAsync が QT を送れず、センサーを発光状態で掴んだまま終了する
+        // (既存 PJM との排他・「既存環境を元のまま返す」要件に違反する)。
+        _loopCts = new CancellationTokenSource();
         CancellationToken token = _loopCts.Token;
         _loopTask = Task.Run(() => RunLoopAsync(token), CancellationToken.None);
 
+        // ct は「初回ストリーミング到達を待つ処理」のみを打ち切る。
         await _firstStreaming.Task.WaitAsync(ct).ConfigureAwait(false);
     }
 
