@@ -14,8 +14,8 @@ public class ConfidenceTests
     [Fact]
     public void IdealBallCluster_ScoresMaximum()
     {
-        // 点数飽和 (4)・理想幅 (50mm)・dr 飽和 (400mm ≥ 300mm) → 1.0
-        var confidence = Confidence.Compute(Make(4, 50f, 400f));
+        // 点数飽和 (4)・理想広がり (半径量 15mm)・dr 飽和 (400mm ≥ 300mm) → 1.0
+        var confidence = Confidence.Compute(Make(4, Confidence.IdealSpreadRadiusMm, 400f));
 
         Assert.Equal(1.0f, confidence, 3);
     }
@@ -71,11 +71,23 @@ public class ConfidenceTests
     [Fact]
     public void BallLikeSpread_ScoresHigherThanArmLikeSpread()
     {
-        // φ5cm 球らしい幅 (50mm) は腕らしい幅 (150mm) より高確度
-        var ball = Confidence.Compute(Make(3, 50f, 200f));
-        var arm = Confidence.Compute(Make(3, 150f, 200f));
+        // SpreadMm は半径量 (重心からの最大距離): φ5cm 球 ≈ 5–25mm、腕 (差し渡し150mm) ≈ 75mm。
+        // 敵対的レビューで確定した「半径に直径基準を当てて球と腕の優劣が逆転する」欠陥の回帰テスト。
+        var ball = Confidence.Compute(Make(3, 10f, 200f));
+        var arm = Confidence.Compute(Make(3, 75f, 200f));
 
-        Assert.True(ball > arm);
+        Assert.True(ball > arm, $"ball={ball} > arm={arm} のはず");
+    }
+
+    [Fact]
+    public void RealBallRadius_BeatsHandRadius()
+    {
+        // 実測系: 隣接3点ボール (Spread ≤ 15mm, ClustererTests と同オーダー) が
+        // 拳・手 (半径量 ~50mm = 差し渡し ~100mm) より高確度であること。
+        var realBall = Confidence.Compute(Make(3, 6f, 200f));
+        var hand = Confidence.Compute(Make(3, 50f, 200f));
+
+        Assert.True(realBall > hand, $"realBall={realBall} > hand={hand} のはず");
     }
 
     [Fact]

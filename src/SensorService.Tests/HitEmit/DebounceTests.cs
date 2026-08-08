@@ -25,13 +25,23 @@ public class DebounceTests
     }
 
     [Fact]
-    public void SecondHit_AtExactWindowBoundary_IsRejected()
+    public void SecondHit_JustInsideWindow_IsRejected()
     {
-        // 「150ms 以内」= 境界含む棄却
+        // docs/03 §3.3.6: 除去条件は「直前ヒットから T_debounce 未満」→ 149ms は棄却
         var debounce = new Debounce(WindowMs);
 
         Assert.True(debounce.TryAccept(4, 1_000));
-        Assert.False(debounce.TryAccept(4, 1_150));
+        Assert.False(debounce.TryAccept(4, 1_149));
+    }
+
+    [Fact]
+    public void SecondHit_AtExactWindowBoundary_IsAccepted()
+    {
+        // ちょうど 150ms 経過 = クールダウン明け (Unity 側 Judge と同一境界。docs/98 low 指摘の修正)
+        var debounce = new Debounce(WindowMs);
+
+        Assert.True(debounce.TryAccept(4, 1_000));
+        Assert.True(debounce.TryAccept(4, 1_150));
     }
 
     [Fact]
@@ -86,12 +96,14 @@ public class DebounceTests
     }
 
     [Fact]
-    public void ZeroWindow_AcceptsOnlyStrictlyLaterHits()
+    public void ZeroWindow_DisablesDebounce()
     {
+        // 「未満で棄却」境界では windowMs=0 は診断用の無効化 (すべて受理) を意味する。
+        // 同一走査内の同一セル重複は既定運用 (150ms) では diff=0 < 150 で棄却される。
         var debounce = new Debounce(0);
 
         Assert.True(debounce.TryAccept(4, 1_000));
-        Assert.False(debounce.TryAccept(4, 1_000)); // 同時刻は棄却 (diff=0 ≤ 0)
+        Assert.True(debounce.TryAccept(4, 1_000));
         Assert.True(debounce.TryAccept(4, 1_001));
     }
 

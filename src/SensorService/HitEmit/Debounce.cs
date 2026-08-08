@@ -4,8 +4,10 @@ namespace StrikeOut.SensorService.HitEmit;
 /// セル単位デバウンス (docs/10 §10.4: cellDebounceMs = 150。バウンド/多重検知の二重加点抑止)。
 /// <para>
 /// 時刻は呼び出し側から ms で注入する (内部で時計を持たない。単調時計 = GetTickCount64 相当を想定)。
-/// 受理条件: 当該セルの初回、または (tMs − 前回受理時刻) &gt; WindowMs。
-/// すなわち「WindowMs 以内 (境界含む) の再命中は棄却」。棄却された命中はウィンドウを延長しない。
+/// 受理条件: 当該セルの初回、または (tMs − 前回受理時刻) ≥ WindowMs。
+/// docs/03 §3.3.6 の除去条件は「直前ヒットから T_debounce **未満**」のため、
+/// ちょうど WindowMs 経過した命中は受理する (クールダウン明け。Unity 側 Judge と同一境界)。
+/// 棄却された命中はウィンドウを延長しない。
 /// 時刻が逆行した場合 (順序入れ替わり) も安全側に倒して棄却する。
 /// </para>
 /// <para>
@@ -37,10 +39,16 @@ public sealed class Debounce
     /// <returns>受理 = true / デバウンス棄却 = false。</returns>
     public bool TryAccept(int cell, long tMs)
     {
-        if (_lastAcceptedMs.TryGetValue(cell, out var last) && tMs - last <= WindowMs)
+        if (_lastAcceptedMs.TryGetValue(cell, out var last) && tMs - last < WindowMs)
             return false;
 
         _lastAcceptedMs[cell] = tMs;
         return true;
     }
+
+    /// <summary>
+    /// 当該セルの最終受理時刻を取得する (時間方向ゲートがエピソード開始と突き合わせるために使う)。
+    /// </summary>
+    /// <returns>受理履歴があれば true。</returns>
+    public bool TryGetLastAccepted(int cell, out long tMs) => _lastAcceptedMs.TryGetValue(cell, out tMs);
 }

@@ -35,6 +35,7 @@ public sealed class HitEmitter : IHitEmitter
 
     private CellResolver _resolver;
     private Debounce _debounce;
+    private PresenceGate _presence;
     private int _nextSeq;
     private string _layoutId;
     private float _targetSizePct;
@@ -87,6 +88,7 @@ public sealed class HitEmitter : IHitEmitter
         _projectorHeight = projectorHeight;
         _resolver = BuildResolver(layoutId, targetSizePct);
         _debounce = new Debounce(hit.CellDebounceMs);
+        _presence = new PresenceGate();
         _layoutId = layoutId;
         _targetSizePct = targetSizePct;
     }
@@ -111,8 +113,9 @@ public sealed class HitEmitter : IHitEmitter
         lock (_gate)
         {
             _resolver = resolver;
-            // セル番号の意味が変わるためデバウンス履歴を破棄する (Seq は継続)
+            // セル番号の意味が変わるためデバウンス/滞留履歴を破棄する (Seq は継続)
             _debounce = new Debounce(_hit.CellDebounceMs);
+            _presence = new PresenceGate();
             _layoutId = layoutId;
             _targetSizePct = targetSizePct;
         }
@@ -141,6 +144,7 @@ public sealed class HitEmitter : IHitEmitter
                 throw;
             }
             _debounce = new Debounce(_hit.CellDebounceMs);
+            _presence = new PresenceGate();
         }
     }
 
@@ -160,8 +164,20 @@ public sealed class HitEmitter : IHitEmitter
             if (cell is null)
                 return null; // 領域大外れ → イベント破棄
 
+            // 時間方向ゲート (docs/10 §10.7): 占有観測は確度に関係なく記録する
+            var episodeStartMs = _presence.Observe(cell.Value, tCaptureMs);
+
             if (confidence < _hit.ConfidenceMin)
                 return null; // 確度不足 → 破棄 (デバウンス窓は更新しない)
+
+            // 滞留継続の抑止: エピソード開始が最終受理より前 = 既に命中を出した物体が
+            // 走査面内に留まり続けている。デバウンス窓が明けても再送出しない。
+            // (ボールの再命中は観測が途切れて新エピソードになるため影響しない)
+            if (_debounce.TryGetLastAccepted(cell.Value, out var lastAcceptedMs)
+                && episodeStartMs <= lastAcceptedMs)
+            {
+                return null;
+            }
 
             if (!_debounce.TryAccept(cell.Value, tCaptureMs))
                 return null; // セル単位デバウンス棄却
