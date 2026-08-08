@@ -25,11 +25,14 @@ docs/ の仕様(正典=docs/10_canonical_decisions.md)に基づき、以下が**
 - [x] SensorService 8モジュール (Workflow並列) — **build 0エラー / テスト 312/312 合格**
 - [x] Unity 本体 — 全モジュール実装完了 (Core/Net/Config/Domain/View/Modes/App/Editor)。
       **コンパイル未検証** (下記ブロッカー)
-- [x] E2E 前半 (2プロセス): `tools/run_e2e.ps1 -SkipUnity` が **exit 0 / 全4アサーション合格**
-      (投球10件・検出10件・9セル網羅・ガター検出)
+- [x] E2E 前半 (2プロセス): `tools/run_e2e.ps1 -SkipUnity` が **exit 0 / 全7アサーション合格**
+      (投球10件・検出10件・9セル網羅・ガター検出 + 物理方向3件 = トートロジー対策済み)
 - [ ] E2E 後半 (Unity 込み3プロセス) — Unity 修復後に `tools/run_e2e.ps1` で実行
-- [ ] 敵対的レビュー → 修正 → 再ゲート
-- [x] コミット (a955e46 以降 5 コミット)
+- [x] 敵対的レビュー → 修正 → 再ゲート: 30件指摘 / 27件 CONFIRMED (docs/98)。
+      **修正済み 13件** (critical 3: QT未送出・ウォッチドッグ欠如・較正上下反転含む)。
+      再ゲート緑: **test 342件合格 / E2E exit 0**。残 6 件は仕様裁定・現地実測待ちとして
+      implementation-notes.md に残置理由つきで記録
+- [x] コミット (a955e46 以降 9 コミット)
 
 ## ⛔ ブロッカー: Unity インストール破損 (要ユーザー操作)
 `C:\Program Files\Unity\Hub\Editor\6000.4.10f1\Editor\Data\Resources\PackageManager\Server\`

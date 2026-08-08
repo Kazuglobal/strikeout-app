@@ -1,6 +1,14 @@
 # 敵対的レビュー結果 (2026-08-05)
 
 4視点 (正しさ / ICD準拠 / 回帰・エッジ / テスト品質) の並列レビューで 30 件を指摘し、
+
+> **対応状況 (2026-08-08 更新)**: 確定 27 件のうち **13 件を修正済み**
+> (コミット 9cb089c / 81d9593 / 9ab0b54 / 752c148。再ゲート: build 0エラー / test 342件合格 / E2E exit 0)。
+> 修正済み: QT未送出・u/v範囲外・relearnスレッド安全性・calib部分更新・較正上下反転・
+> E2Eトートロジー・無データウォッチドッグ・時間方向ゲート・背景自己回復・Confidence半径ずれ・
+> デバウンス境界・Relearn範囲ラッチ・updateRate境界。
+> 残置 (仕様裁定・現地実測・スキーマ追加が必要): ME/qゲート・セル帰属方式・dr最大採用・
+> 走査範囲・dr_min正典値・hit.*サブキー検査。詳細は implementation-notes.md。
 各指摘を独立した反証エージェントが検証した結果 **CONFIRMED 27 / PLAUSIBLE 2 / REFUTED 1**。
 
 > **最重要**: 2プロセスE2Eの「10/10検出」は座標規約の正しさを証明していない。
@@ -209,5 +217,6 @@ config/network.json の sensor 節にも config/sensor.json にも走査範囲�
 - **場所**: `C:/Users/s1598/strikeout/src/SensorService.Tests/HitEmit/DebounceTests.cs:28`
 - **内容**: docs/03 §3.3.6 の除去条件は「同一セルで直前ヒットから T_debounce 未満」＝ 差がちょうど 150ms なら受理されるべきだが、Debounce.TryAccept は `tMs - last <= WindowMs` で棄却する（Debounce.cs:40）。テスト `SecondHit_AtExactWindowBoundary_IsRejected` がこの棄却を正解として固定している。
 - **再現**: cell=4 に t=1000 と t=1150 で命中を与えると2件目が棄却される。仕様上は 150ms 未満のみ棄却なので受理が正しい。同一プロジェクト内でも implementation-notes.md D-8 はコンボ窓について『2.0s 以内 = 差 2000ms ちょうどは継続』と逆の境界解釈を採っており、境界規約が統一されていない。HitEmitterTests:45 も 1_151 を使って 1_150 の挙動を避けているため、境界の誤りが露見しない。
+
 
 
