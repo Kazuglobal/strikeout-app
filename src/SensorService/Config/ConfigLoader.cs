@@ -271,8 +271,10 @@ public static class ConfigLoader
 
         var bg = RequireObject(c.Background, F, "background");
         RequirePositive(bg.LearnFrames, F, "background.learnFrames");
-        if (bg.UpdateRate is <= 0 or > 1)
-            Fail(F, "background.updateRate", $"= {bg.UpdateRate} は (0, 1] の範囲でなければなりません。");
+        // 許容域は ForegroundDetector と同一の [0, 1) に揃える (0 = EMA 無効)。
+        // 従来は (0, 1] で食い違い、1.0 がロードを通過して検出器の起動時例外になっていた (docs/98 medium)。
+        if (bg.UpdateRate is < 0 or >= 1)
+            Fail(F, "background.updateRate", $"= {bg.UpdateRate} は [0, 1) の範囲でなければなりません (0 = EMA 無効)。");
         RequirePositive(bg.RelearnOnIdleSec, F, "background.relearnOnIdleSec");
 
         var cl = RequireObject(c.Clustering, F, "clustering");

@@ -25,6 +25,52 @@ public class ScipClientTests
             ReconnectTargetMs: 5000);
 
     [Fact]
+    public async Task NoDataWatchdog_ReconnectsWhenSensorGoesSilent()
+    {
+        // 無データ・ウォッチドッグ (docs/98 critical) の回帰テスト:
+        // スタブは 2 フレーム送出後、接続を開いたまま無送信になる (TCP は生存)。
+        // 従来はここで State=Streaming のまま永久に固まっていた。
+        // ウォッチドッグ (本テストでは 200ms) が発火し、再接続 → 2 回目の MD 要求 → 追加フレーム
+        // 受信に至ることを検証する。
+        using var stub = new ScipTcpStub(frameCount: 2, startStep: 0, endStep: 9);
+        stub.Start();
+
+        var frames = new List<ScanFrame>();
+        var fourFramesReceived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await using var client = new ScipClient(
+            MakeConfig(stub.Port),
+            startStep: 0,
+            endStep: 9,
+            tickProvider: () => 0,
+            delayAsync: (_, _) => Task.CompletedTask,
+            readTimeoutMs: 200);
+
+        client.OnScan += frame =>
+        {
+            lock (frames)
+            {
+                frames.Add(frame);
+                if (frames.Count >= 4)
+                {
+                    fourFramesReceived.TrySetResult();
+                }
+            }
+        };
+
+        await client.ConnectAsync(CancellationToken.None).WaitAsync(TestTimeout);
+
+        // 沈黙 → ウォッチドッグ → 再接続 → 2 回目の接続で追加 2 フレーム (計 4 フレーム以上)
+        await fourFramesReceived.Task.WaitAsync(TestTimeout);
+
+        int mdRequests = stub.ReceivedCommands.Count(c => c.StartsWith("MD", StringComparison.Ordinal));
+        Assert.True(mdRequests >= 2, $"再接続による 2 回目の MD 要求が観測されるはず (実際 {mdRequests} 回)");
+
+        await client.ReleaseAsync().WaitAsync(TestTimeout);
+        Assert.Equal(SensorState.Disconnected, client.State);
+    }
+
+    [Fact]
     public async Task Connect_Bm_Md_TwoFrames_Release_FullCycle()
     {
         using var stub = new ScipTcpStub(frameCount: 2, startStep: 10, endStep: 19);

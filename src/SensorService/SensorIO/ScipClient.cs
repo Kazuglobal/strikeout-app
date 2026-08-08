@@ -15,6 +15,9 @@ public sealed class ScipClient : ISensorSource
 {
     private const int QtSendTimeoutMs = 500;
 
+    /// <summary>1 ブロックの行数上限 (正常な MD 全範囲フレーム ~54 行に対し十分な余裕)。</summary>
+    private const int MaxBlockLines = 512;
+
     private readonly SensorNetConfig _config;
     private readonly int _startStep;
     private readonly int _endStep;
@@ -31,6 +34,16 @@ public sealed class ScipClient : ISensorSource
     private CancellationTokenSource? _loopCts;
     private Task? _loopTask;
     private volatile NetworkStream? _activeStream;
+    private readonly int _readTimeoutMs;
+
+    /// <summary>
+    /// 無データ・ウォッチドッグの既定タイムアウト [ms]。
+    /// UST-10LX は 25ms 周期で必ずフレームを送るため、1000ms (40 周期) の無データは
+    /// 「TCP は生きているがセンサーが止まっている」異常とみなし、再接続で回復を図る
+    /// (docs/98 critical: これが無いと State=Streaming のまま永久に固まり、
+    /// /heartbeat が sensor_state=2 を報告し続けて Unity 側の切断検知も働かない)。
+    /// </summary>
+    public const int DefaultReadTimeoutMs = 1000;
 
     /// <param name="config">接続設定 (config/network.json の sensor 節)。</param>
     /// <param name="startStep">MD 要求の開始ステップ (既定 0)。</param>
@@ -41,13 +54,15 @@ public sealed class ScipClient : ISensorSource
     /// </param>
     /// <param name="delayAsync">再接続バックオフ待機。既定は Task.Delay。テストでは無待機の記録用を注入する。</param>
     /// <param name="log">診断ログのコールバック (ライブラリ内で Console は使わない)。</param>
+    /// <param name="readTimeoutMs">無データ・ウォッチドッグ [ms]。この時間フレームが来なければ切断扱いで再接続する。</param>
     public ScipClient(
         SensorNetConfig config,
         int startStep = ScipCodec.MinStep,
         int endStep = ScipCodec.MaxStep,
         Func<long>? tickProvider = null,
         Func<int, CancellationToken, Task>? delayAsync = null,
-        Action<string>? log = null)
+        Action<string>? log = null,
+        int readTimeoutMs = DefaultReadTimeoutMs)
     {
         ArgumentNullException.ThrowIfNull(config);
         if (string.IsNullOrWhiteSpace(config.Host))
@@ -83,12 +98,18 @@ public sealed class ScipClient : ISensorSource
                 nameof(startStep), $"ステップ範囲が不正です: {startStep}..{endStep}");
         }
 
+        if (readTimeoutMs <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(readTimeoutMs), readTimeoutMs, "無データタイムアウトは正の値が必要です。");
+        }
+
         _config = config;
         _startStep = startStep;
         _endStep = endStep;
         _tick = tickProvider ?? (static () => Environment.TickCount64);
         _delay = delayAsync ?? (static (ms, ct) => Task.Delay(ms, ct));
         _log = log;
+        _readTimeoutMs = readTimeoutMs;
     }
 
     /// <inheritdoc/>
@@ -223,7 +244,7 @@ public sealed class ScipClient : ISensorSource
     private async Task HandshakeAsync(NetworkStream stream, LineReader reader, CancellationToken token)
     {
         await WriteAsync(stream, ScipCodec.BuildBm(), token).ConfigureAwait(false);
-        ScipAck bmAck = ScipCodec.ParseAck(await ReadNonEmptyBlockAsync(reader, token).ConfigureAwait(false));
+        ScipAck bmAck = ScipCodec.ParseAck(await ReadBlockGuardedAsync(reader, token).ConfigureAwait(false));
         // BM は既に発光中の場合 02 を返す (再接続時の正常系) ため許容する。
         if (!ScipCodec.IsNormalStatus(bmAck.Status) && bmAck.Status != "02")
         {
@@ -232,7 +253,7 @@ public sealed class ScipClient : ISensorSource
 
         await WriteAsync(stream, ScipCodec.BuildMd(_startStep, _endStep, 0, 0, 0), token)
             .ConfigureAwait(false);
-        ScipAck mdAck = ScipCodec.ParseAck(await ReadNonEmptyBlockAsync(reader, token).ConfigureAwait(false));
+        ScipAck mdAck = ScipCodec.ParseAck(await ReadBlockGuardedAsync(reader, token).ConfigureAwait(false));
         if (!ScipCodec.IsNormalStatus(mdAck.Status))
         {
             throw new ScipProtocolException($"MD 応答異常: status={mdAck.Status}");
@@ -243,7 +264,7 @@ public sealed class ScipClient : ISensorSource
     {
         while (!token.IsCancellationRequested)
         {
-            List<string> block = await ReadNonEmptyBlockAsync(reader, token).ConfigureAwait(false);
+            List<string> block = await ReadBlockGuardedAsync(reader, token).ConfigureAwait(false);
             ScipMdFrame frame = ScipCodec.ParseMdFrame(block);
             if (!ScipCodec.IsNormalStatus(frame.Status))
             {
@@ -251,6 +272,35 @@ public sealed class ScipClient : ISensorSource
             }
 
             OnScan?.Invoke(new ScanFrame(_tick(), frame.StartStep, frame.EndStep, frame.DistanceMm));
+        }
+    }
+
+    /// <summary>
+    /// 無データ・ウォッチドッグ付きブロック読取。
+    /// TCP が生きたままデータだけ止まる異常 (センサー電源断・ケーブル半断・既存PJMによる占有など) を
+    /// <see cref="_readTimeoutMs"/> で検知し、ScipProtocolException として外側の再接続ループへ渡す
+    /// (Error → バックオフ → 再接続)。これが無いと State=Streaming のまま永久に固まる (docs/98 critical)。
+    /// </summary>
+    private async Task<List<string>> ReadBlockGuardedAsync(LineReader reader, CancellationToken token)
+    {
+        Task<List<string>> readTask = ReadNonEmptyBlockAsync(reader, token);
+        try
+        {
+            return await readTask
+                .WaitAsync(TimeSpan.FromMilliseconds(_readTimeoutMs), CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // 放棄した読取タスクは接続破棄で後から失敗する。例外を観測済みにして
+            // UnobservedTaskException を防ぐ (再接続処理自体は本例外で駆動される)。
+            _ = readTask.ContinueWith(
+                static t => _ = t.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            throw new ScipProtocolException(
+                $"センサーからの無データが {_readTimeoutMs}ms 続きました (接続は生存)。再接続します。");
         }
     }
 
@@ -271,6 +321,14 @@ public sealed class ScipClient : ISensorSource
                 if (line.Length == 0)
                 {
                     break;
+                }
+
+                // 誤った接続先・暴走デバイス対策の上限 (docs/98 low)。
+                // 正常な MD 全範囲フレームは ~54 行 (ヘッダ3 + 1081点×3文字/64文字行)。
+                if (lines.Count >= MaxBlockLines)
+                {
+                    throw new ScipProtocolException(
+                        $"1 ブロックの行数が上限 {MaxBlockLines} を超えました (SCIP 応答として不正)。");
                 }
 
                 lines.Add(line);

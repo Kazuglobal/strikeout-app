@@ -97,10 +97,26 @@ public sealed class ForegroundDetector : IForegroundDetector
             ushort r = f.DistanceMm[i];
             if (!BackgroundModel.IsValidDistance(r))
             {
-                continue; // 無効測距値は前景判定から除外 (EMA 更新もしない)
+                // 無効測距値は前景判定から除外 (EMA 更新もしない)。
+                // 無反射ビームの回復観測列も連続性が切れたためリセットする。
+                model.ResetNoReflectionRecovery(i);
+                continue;
             }
 
-            float dr = model.BackgroundMm(i) - r;
+            float bg = model.BackgroundMm(i);
+
+            // 無反射集約ビーム (bg = max+) の自己回復 (docs/98 high):
+            // 有効測距が連続 40 フレーム安定したらそれを新しい背景として採用する。
+            // 採用完了フレームは前景にしない (以降 dr ≈ 0)。採用前の観測は従来どおり
+            // 大きな dr の前景となる (一過性のボールは 1〜2 フレームで回復窓に届かない)。
+            if (bg >= BackgroundModel.MaxValidDistanceMm
+                && model.SigmaMm(i) == 0f
+                && model.ObserveNoReflectionRecovery(i, r))
+            {
+                continue;
+            }
+
+            float dr = bg - r;
             float thresholdMm = MathF.Max(_baseThresholdMm, 4f * model.SigmaMm(i));
 
             if (dr >= thresholdMm)
@@ -134,13 +150,11 @@ public sealed class ForegroundDetector : IForegroundDetector
             throw new ArgumentOutOfRangeException(nameof(frames), frames, "再学習フレーム数は 1 以上が必要です。");
         }
 
-        if (_model is null)
-        {
-            _pendingLearnFrames = frames;
-            return;
-        }
-
-        _model.BeginRelearn(frames);
+        // モデルごと破棄して次フレームで作り直す。ステップ範囲もラッチし直すため、
+        // センサ設定変更による範囲不一致 (EnsureModel の例外) からの回復経路として機能する
+        // (docs/98 medium: 従来は BeginRelearn が旧範囲を保持し、案内どおり Relearn しても回復不能だった)。
+        _pendingLearnFrames = frames;
+        _model = null;
     }
 
     /// <summary>ステップ番号 → 走査角 [rad] (正面 step 540 を 0 とする UST-10LX 規約)。</summary>

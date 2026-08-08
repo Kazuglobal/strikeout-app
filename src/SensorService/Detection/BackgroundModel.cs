@@ -24,11 +24,25 @@ public sealed class BackgroundModel
     /// <summary>有効測距の上限 [mm]。UST-10LX 仕様の最大測距 10 m。超過は無効 (無反射・オーバーフロー)。</summary>
     public const int MaxValidDistanceMm = 10000;
 
+    /// <summary>
+    /// 無反射集約ビームの自己回復に要する連続安定観測フレーム数 (40 = 40Hz × 1 秒)。
+    /// ボールの横断 (1〜2 フレーム) はこの窓に届かないため背景へ誤って取り込まれない。
+    /// </summary>
+    public const int NoReflectionRecoveryFrames = 40;
+
+    /// <summary>回復観測の安定判定帯 [mm]。帯を外れた観測は数え直し (一過性の物体を除外)。</summary>
+    public const float RecoveryStabilityBandMm = 100f;
+
+    /// <summary>回復直後の暫定ゆらぎ r_sd [mm] (MAD 不明のため保守値。以降は EMA が追従する)。</summary>
+    public const float RecoveredSigmaMm = 20f;
+
     private readonly int _stepCount;
     private readonly List<ushort[]> _learningFrames = new();
     private int _targetFrames;
     private float[]? _backgroundMm;
     private float[]? _sigmaMm;
+    private int[]? _recoveryCount;
+    private float[]? _recoveryMean;
 
     /// <param name="stepCount">1 フレームの測距点数 (EndStep - StartStep + 1)</param>
     /// <param name="learnFrames">背景学習に用いるフレーム数 N (sensor.json background.learnFrames)</param>
@@ -114,6 +128,64 @@ public sealed class BackgroundModel
         _learningFrames.Clear();
         _backgroundMm = null;
         _sigmaMm = null;
+        _recoveryCount = null;
+        _recoveryMean = null;
+    }
+
+    /// <summary>
+    /// 無反射集約ビーム (r_bg = max+) に現れた有効測距の観測を記録し、
+    /// 連続 <see cref="NoReflectionRecoveryFrames"/> フレーム安定した場合にその平均を背景へ採用する
+    /// (自己回復。docs/98 high: 回復経路が無いと単発の有効測距が恒久的な偽陽性 /hit になる)。
+    /// </summary>
+    /// <param name="index">ステップ index</param>
+    /// <param name="rMm">観測された測距値 [mm]</param>
+    /// <returns>このフレームで背景への採用 (回復) が完了した場合 true</returns>
+    /// <exception cref="InvalidOperationException">学習未完了</exception>
+    /// <exception cref="ArgumentOutOfRangeException">index が範囲外</exception>
+    public bool ObserveNoReflectionRecovery(int index, ushort rMm)
+    {
+        if (_backgroundMm is null || _sigmaMm is null || _recoveryCount is null || _recoveryMean is null)
+        {
+            throw new InvalidOperationException("背景学習が完了していないため回復観測できません。");
+        }
+        if (index < 0 || index >= _stepCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index), index, $"ステップ index は 0..{_stepCount - 1} が必要です。");
+        }
+        if (!IsValidDistance(rMm) || _backgroundMm[index] < MaxValidDistanceMm)
+        {
+            return false; // 無効測距 / 無反射ビームではない → 観測対象外
+        }
+
+        if (_recoveryCount[index] == 0 || Math.Abs(rMm - _recoveryMean[index]) > RecoveryStabilityBandMm)
+        {
+            // 数え直し (初回、またはボール等の一過性で安定帯を外れた)
+            _recoveryCount[index] = 1;
+            _recoveryMean[index] = rMm;
+            return false;
+        }
+
+        int n = _recoveryCount[index];
+        _recoveryMean[index] = (_recoveryMean[index] * n + rMm) / (n + 1);
+        _recoveryCount[index] = n + 1;
+        if (_recoveryCount[index] < NoReflectionRecoveryFrames)
+        {
+            return false;
+        }
+
+        _backgroundMm[index] = _recoveryMean[index];
+        _sigmaMm[index] = RecoveredSigmaMm;
+        _recoveryCount[index] = 0;
+        return true;
+    }
+
+    /// <summary>無反射回復の観測列をリセットする (当該ビームに無効測距が戻った = 連続性が切れた)。</summary>
+    public void ResetNoReflectionRecovery(int index)
+    {
+        if (_recoveryCount is not null && index >= 0 && index < _stepCount)
+        {
+            _recoveryCount[index] = 0;
+        }
     }
 
     /// <summary>ステップ index の背景距離 r_bg [mm]。無反射ビームは <see cref="MaxValidDistanceMm"/>。</summary>
@@ -208,6 +280,8 @@ public sealed class BackgroundModel
 
         _backgroundMm = background;
         _sigmaMm = sigma;
+        _recoveryCount = new int[_stepCount];
+        _recoveryMean = new float[_stepCount];
         _learningFrames.Clear();
     }
 
