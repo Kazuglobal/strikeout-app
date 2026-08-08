@@ -1,0 +1,12 @@
+{
+  "audio": { "master": 0.8, "sfx": 0.9, "bgm": 0.5, "muteOnAttract": false },
+  "attract": { "idleToAttractSec": 45, "resultTimeoutSec": 20, "loopVideo": "attract_loop.mp4" },
+  "operator": { "hotkey": "Ctrl+Shift+S", "pinRequired": true, "pin": "0000" },
+  "logging": {
+    "level": "Info",
+    "dir": "C:\\ProgramData\\StrikeOutPJM\\logs",
+    "rollingMb": 20,
+    "retainDays": 30
+  },
+  "kiosk": { "autoStart": true, "hideCursor": true, "fullscreen": "borderless", "targetFps": 60 }
+}

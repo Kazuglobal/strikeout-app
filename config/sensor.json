@@ -1,0 +1,15 @@
+{
+  "lightCurtain": { "offsetFromWallMm": 50, "allowedRangeMm": [50, 80] },
+  "background": { "learnFrames": 200, "updateRate": 0.002, "relearnOnIdleSec": 300 },
+  "clustering": {
+    "epsMm": 60,
+    "minPoints": { "near": 2, "far": 1, "farRangeM": 4.0 },
+    "maxSpreadMm": 200
+  },
+  "ball": { "diameterMm": 50, "maxClusterSize": 12 },
+  "hit": {
+    "cellDebounceMs": 150,
+    "confidenceMin": 0.30,
+    "gridOutlierRejectPx": 40
+  }
+}

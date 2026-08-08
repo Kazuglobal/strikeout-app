@@ -1,0 +1,35 @@
+# 5ゲームモード定義 (正典 = docs/05 モード表 / docs/10 §10.4)。RFP 4-(1)〜(5)。
+modes:
+  - id: 1
+    name: "基本モード"          # RFP 4-(1)
+    players: 1
+    layout: "3x3"
+    throwLimit: 10              # 規定投球数 (docs/10 §10.4, TC-SC-01)
+    targetSizePct: 1.0
+    win: "allHit"
+  - id: 2
+    name: "難易度モード"        # RFP 4-(2)
+    players: 1
+    layout: "3x3"
+    difficulty:
+      easy: { targetSizePct: 1.30 }
+      normal: { targetSizePct: 1.00 }
+      hard: { targetSizePct: 0.70 }   # docs/10 §10.4 (0.65 は誤記, 0.70 が正典)
+  - id: 3
+    name: "指定ターゲット"      # RFP 4-(3)
+    players: 1
+    layout: "3x3"
+    sequence: "random"
+    scoreBy: "accuracy"
+  - id: 4
+    name: "タイムアタック"      # RFP 4-(4)
+    players: 1
+    layout: "3x3"
+    timeLimitSec: 60
+    scorePerHit: 100
+  - id: 5
+    name: "イラスト出現"        # RFP 4-(5): 5x5, 複数人=匿名協力
+    players: multi
+    layout: "5x5"
+    revealLayers: ["dinosaur", "monster", "meteor", "volcano", "robot"]
+    skinId: "reveal-default"

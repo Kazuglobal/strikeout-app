@@ -1,0 +1,14 @@
+{
+  "language": "ja",
+  "audio": { "master": 80, "bgm": 70, "se": 85, "quietPreset": false },
+  "attract": { "modeSelectIdleSec": 45, "resultIdleSec": 20, "playRetireSec": 60 },
+  "input": { "confidenceThreshold": 0.30, "maxSimultaneousHits": 8, "cellCooldownMs": 150, "hitRadiusPx": 120 },
+  "modes": {
+    "basic": { "ballCount": 10 },
+    "difficulty": { "default": "Normal", "hardMovingTargets": false, "hardTargetScale": 0.70 },
+    "designated": { "promptCount": 15, "promptTimeoutSec": 8, "missAdvances": false },
+    "timeAttack": { "timeLimit": 60, "respawnDelay": 0.4, "bonusTargetRate": 0.05, "timeBonusRate": 0.03 },
+    "reveal": { "mode": "endless", "timeLimit": 90, "grid": "5x5", "sets": ["dinosaur", "monster", "meteor", "volcano", "robot"] }
+  },
+  "result": { "rankThresholds": { "S": 3000, "A": 2000, "B": 1000, "C": 0 } }
+}
