@@ -171,6 +171,35 @@ if ($missing.Count -eq 0) {
 # 4-4. ガター (-1) が検出されたか
 if ($detected.ContainsKey(-1)) { Pass "ガター (cell=-1) 検出" } else { Fail "ガターが未検出" }
 
+# 4-5. 【トートロジー対策】投球壁座標の物理方向
+#   Simulator は SensorService と同一ホモグラフィの逆写像で投球を作るため、
+#   セル番号の往復一致 (4-2/4-3) は行列の正しさを証明しない。ここでは H に依存しない
+#   物理的事実を SIM ログの壁座標に要求する (上下反転・左右反転・原点ズレを検出する)。
+$wall = @{}
+$physMatches = [regex]::Matches($simText, 'SIM: throw t=\d+ cell=(-?\d+) x=(-?\d+) y=(-?\d+)')
+foreach ($m in $physMatches) {
+    $wall[[int]$m.Groups[1].Value] = @{ x = [int]$m.Groups[2].Value; y = [int]$m.Groups[3].Value }
+}
+if ($wall.ContainsKey(0) -and $wall.ContainsKey(2) -and $wall.ContainsKey(6)) {
+    if ($wall[0].y -gt $wall[6].y) {
+        Pass "物理方向: 画面上段 cell0 (y=$($wall[0].y)mm) > 下段 cell6 (y=$($wall[6].y)mm) — 上下反転なし"
+    } else {
+        Fail "上下反転: 画面上段 cell0 (y=$($wall[0].y)mm) が下段 cell6 (y=$($wall[6].y)mm) より低い壁位置"
+    }
+    if ($wall[0].x -lt $wall[2].x) {
+        Pass "物理方向: 画面左 cell0 (x=$($wall[0].x)mm) < 右 cell2 (x=$($wall[2].x)mm) — 左右反転なし"
+    } else {
+        Fail "左右反転: cell0 (x=$($wall[0].x)mm) が cell2 (x=$($wall[2].x)mm) より右"
+    }
+    if ([Math]::Abs($wall[1].x) -lt 500) {
+        Pass "物理方向: 中央列 cell1 (x=$($wall[1].x)mm) はセンサー正面近傍 — 原点ズレなし"
+    } else {
+        Fail "原点ズレ: 中央列 cell1 (x=$($wall[1].x)mm) が bottom-center 正面から 500mm 超"
+    }
+} else {
+    Fail "物理方向の検証に必要な SIM 投球座標が揃っていない"
+}
+
 # 4-5. Unity プレイヤーが命中を登録したか
 if (-not $SkipUnity) {
     $unityText = ""

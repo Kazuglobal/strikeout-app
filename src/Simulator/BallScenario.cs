@@ -68,28 +68,35 @@ public sealed class BallScenario
     public long DurationMs { get; }
 
     /// <summary>
-    /// 既定キャリブレーション。値は config/calibration.json (version 3, createdAt 2026-07-01) の複製。
+    /// 既定キャリブレーション。値は config/calibration.json (version 4, createdAt 2026-08-08) の複製。
     /// 【根拠】Simulator は config ディレクトリへの実行時依存を持たない (E2E はビルド出力単体で起動する)
-    /// ため同値をコードへ固定する。config/calibration.json を更新した場合は本値も追随させること。
+    /// ため同値をコードへ固定する。config/calibration.json を更新した場合は本値も追随させること
+    /// (追随漏れは SensorService.Tests/Sim/CalibrationDriftTests が検出する)。
+    /// <para>
+    /// 導出 (壁面フレーム規約 docs/03 §3.2.3/§3.2.4 準拠): 原点 = センサー正面線×壁下辺、x+右 / y+上、
+    /// 320 px/m 等方 (docs/05 §5.1 レターボックス)、有効表示帯 v∈[60,1140]。
+    /// よって u = 960 + 320·x[m]、v = 1140 − 320·y[m] → H = [[320,0,960],[0,−320,1140],[0,0,1]]。
+    /// h[1][1] は「y上向き壁面 → v下向きpx」のため必ず負になる。
+    /// </para>
     /// </summary>
     public static CalibrationConfig DefaultCalibration => new(
-        Version: 3,
-        CreatedAt: "2026-07-01T10:20:00+09:00",
+        Version: 4,
+        CreatedAt: "2026-08-08T00:00:00+09:00",
         Homography: new[]
         {
-            new[] { 306.5, 1.1, 40.2 },
-            new[] { -0.9, 305.8, 118.7 },
+            new[] { 320.0, 0.0, 960.0 },
+            new[] { 0.0, -320.0, 1140.0 },
             new[] { 0.0, 0.0, 1.0 },
         },
         SensorPose: new SensorPoseConfig("bottom-center", 0.10, 0.0),
         ReferencePoints: new[]
         {
-            new ReferencePointConfig(96, 120, 4.12, -0.61),
-            new ReferencePointConfig(1824, 120, 4.18, 0.62),
-            new ReferencePointConfig(1824, 1080, 5.90, 0.44),
-            new ReferencePointConfig(96, 1080, 5.88, -0.45),
+            new ReferencePointConfig(96, 120, 4.1015, -0.71854),
+            new ReferencePointConfig(1824, 120, 4.1015, 0.71854),
+            new ReferencePointConfig(1824, 1080, 2.7014, 1.5384),
+            new ReferencePointConfig(96, 1080, 2.7014, -1.5384),
         },
-        ResidualRmsPx: 6.4,
+        ResidualRmsPx: 0.1,
         Projector: new ProjectorConfig(1920, 1200, new ActiveRegionConfig(0, 60, 1920, 1080), "epson-builtin"));
 
     /// <summary>既定 3×3 レイアウト。値は config/targets.json "3x3" の複製 (根拠は <see cref="DefaultCalibration"/> と同じ)。</summary>
